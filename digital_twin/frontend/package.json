@@ -1,0 +1,19 @@
+{
+  "name": "mycobot-digital-twin",
+  "version": "1.0.0",
+  "description": "Gemelo digital del MyCobot 280 M5 (Three.js + URDF) alimentado por el servidor Modbus de la celda",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.187.0",
+    "urdf-loader": "^0.13.1"
+  },
+  "devDependencies": {
+    "vite": "^8.3.8"
+  }
+}

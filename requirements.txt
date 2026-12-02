@@ -1,0 +1,14 @@
+# Dependencias de ejecución de la celda MyCobot <-> S7-1200
+# Python >= 3.10 (probado en 3.14 local y Debian 13 trixie)
+
+# Modbus TCP. 3.8.6 conserva ModbusSlaveContext y el argumento slave=, y
+# corrige el cliente síncrono que en 3.7.4 falla con Python 3.14.
+pymodbus==3.8.6
+
+# API REST + WebSocket del gemelo digital
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+
+# Robot real por USB-serial (solo se importa si MYCOBOT_DRIVER=real)
+pymycobot==4.0.7
+pyserial==3.5

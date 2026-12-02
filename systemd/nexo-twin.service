@@ -1,0 +1,37 @@
+[Unit]
+Description=NEXO digital twin - API REST/WebSocket y gemelo 3D del MyCobot
+Documentation=file:///opt/nexo-cell/README.md
+After=network-online.target nexo-cell.service
+Wants=network-online.target nexo-cell.service
+
+[Service]
+Type=simple
+User=nexo
+Group=nexo
+WorkingDirectory=/opt/nexo-cell
+EnvironmentFile=-/etc/nexo/cell.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+
+# main.py arranca uvicorn con API_HOST/API_PORT de cell.env (8000 por defecto)
+ExecStart=/opt/nexo-cell/.venv/bin/python main.py
+Restart=on-failure
+RestartSec=2s
+TimeoutStopSec=10s
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

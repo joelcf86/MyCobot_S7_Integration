@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MyCobot Digital Twin</title>
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: #101820;
+            color: #e6edf3;
+            font-family: Arial, sans-serif;
+        }
+
+        header {
+            height: 65px;
+            padding: 0 24px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            border-bottom: 1px solid #344454;
+        }
+
+        header h1 { font-size: 18px; }
+        header span { color: #8da5b8; font-size: 11px; }
+
+        .layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 320px;
+            gap: 16px;
+            padding: 16px;
+        }
+
+        #viewer {
+            height: calc(100vh - 115px);
+            min-height: 450px;
+            overflow: hidden;
+            border: 1px solid #344454;
+            border-radius: 8px;
+        }
+
+        #viewer canvas { display: block; }
+
+        .panel {
+            background: #17232e;
+            border: 1px solid #344454;
+            border-radius: 8px;
+            padding: 18px;
+        }
+
+        .panel h2 {
+            font-size: 15px;
+            margin: 0 0 22px;
+        }
+
+        .joint {
+            margin-bottom: 22px;
+        }
+
+        .joint-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 13px;
+        }
+
+        .joint-value {
+            color: #54d6a0;
+            font-weight: bold;
+            font-variant-numeric: tabular-nums;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: #36c995;
+            cursor: pointer;
+        }
+
+        .limits {
+            display: flex;
+            justify-content: space-between;
+            color: #8193a3;
+            font-size: 10px;
+            margin-top: 5px;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            border: 0;
+            border-radius: 5px;
+            background: #238b68;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:hover { background: #2ca77d; }
+
+        #status {
+            margin-top: 18px;
+            color: #54d6a0;
+            font-size: 12px;
+        }
+
+        @media(max-width: 850px) {
+            .layout { grid-template-columns: 1fr; }
+            #viewer { height: 65vh; }
+        }
+        .coordinates-panel {
+            margin-top: 20px;
+            padding: 16px;
+            background: #151f29;
+            border: 1px solid #304252;
+            border-radius: 8px;
+        }
+
+        .coordinates-panel h3 {
+            color: #38bdf8;
+            font-size: 12px;
+            letter-spacing: 0.5px;
+            margin: 0 0 15px 0;
+        }
+
+#coordinates-display {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+#coordinates-display > div {
+            display: grid;
+            grid-template-columns: 30px minmax(0, 1fr);
+            align-items: center;
+            padding: 7px 9px;
+            background: #1b2935;
+            border-radius: 5px;
+            font-family: monospace;
+            font-size: 11px;
+        }
+
+#coordinates-display > div > span {
+            color: #4ade80;
+            white-space: nowrap;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+#coordinates-display > div:first-child {
+            border-left: 2px solid #38bdf8;
+        }    
+        .mode-selector {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 18px;
+        }
+
+        .mode-selector button {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #304252;
+            border-radius: 5px;
+            background: #1b2935;
+            color: #94a3b8;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        .mode-selector button.active {
+            background: #164e63;
+            border-color: #38bdf8;
+            color: #38bdf8;
+        }
+
+        .mode-selector button:hover {
+            border-color: #38bdf8;
+        }
+
+        input[type="range"]:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+        }
+
+        .cell-grid {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 6px 12px;
+            font-size: 11px;
+        }
+
+        .cell-grid span {
+            color: #8da5b8;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        .cell-grid strong {
+            color: #e6edf3;
+            font-family: monospace;
+            text-align: right;
+            font-weight: 600;
+        }
+
+        #cell-link[data-state="ok"] { color: #4ade80; }
+        #cell-link[data-state="bad"] { color: #f87171; }
+        #cell-error { color: #fbbf24; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>MYCOBOT 280 M5</h1>
+        <span>DIGITAL TWIN / JOINT CONTROL</span>
+    </header>
+
+    <main class="layout">
+        <div id="viewer"></div>
+
+        <section class="panel">
+            <h2>CONTROL DE ARTICULACIONES</h2>
+            <div id="joint-controls"></div>
+
+            <button id="home-button">HOME · TODOS A CERO</button>
+            <button id="diagnostic-button" style="margin-top:10px">
+                DIAGNOSTICAR TRANSFORMACIONES
+            </button>
+
+            <div class="coordinates-panel" id="cell-panel">
+                <h3>ESTADO DE LA CELDA</h3>
+                <div class="cell-grid">
+                    <span>Modo</span><strong id="cell-mode">SIMULACIÓN</strong>
+                    <span>Enlace</span><strong id="cell-link" data-state="bad">SIN ENLACE</strong>
+                    <span>Estado</span><strong id="cell-status">—</strong>
+                    <span>Error</span><strong id="cell-error">—</strong>
+                    <span>Último comando</span><strong id="cell-cmd">—</strong>
+                    <span>Secuencia ACK</span><strong id="cell-seq">—</strong>
+                    <span>Heartbeat robot</span><strong id="cell-hb">—</strong>
+                </div>
+            </div>
+
+            <div class="coordinates-panel">
+                <h3>COORDENADAS CARTESIANAS</h3>
+
+                <div id="coordinates-display">
+                    <div>J1 <span id="coord-1">[0.000, 0.000, 0.000]</span></div>
+                    <div>J2 <span id="coord-2">[0.000, 0.000, 0.000]</span></div>
+                    <div>J3 <span id="coord-3">[0.000, 0.000, 0.000]</span></div>
+                    <div>J4 <span id="coord-4">[0.000, 0.000, 0.000]</span></div>
+                    <div>J5 <span id="coord-5">[0.000, 0.000, 0.000]</span></div>
+                    <div>J6 <span id="coord-6">[0.000, 0.000, 0.000]</span></div>
+                </div>
+            </div>
+            <div id="status">Cargando modelo...</div>
+        </section>
+    </main>
+
+    <script type="module" src="/src/main.js"></script>
+</body>
+</html>
+

@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Node / frontend
+node_modules/
+digital_twin/frontend/.vite/
+# Artefacto de build: se regenera con `npm run build` antes de desplegar.
+digital_twin/frontend/dist/
+
+# Modelos ROS descargados (1.7 GB). El gemelo usa solo
+# digital_twin/frontend/public/models/mycobot_280_m5.
+3D Model/
+
+# Entorno local
+.env
+*.local
+
+# Logs y datos de pruebas
+*.log
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# Editores / sistema
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.swp

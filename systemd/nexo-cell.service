@@ -1,0 +1,46 @@
+[Unit]
+Description=NEXO cell - servidor Modbus TCP MyCobot 280 M5 <-> S7-1200
+Documentation=file:///opt/nexo-cell/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nexo
+Group=nexo
+# El driver real abre /dev/ttyUSB0 (grupo dialout). En modo sim no se usa.
+SupplementaryGroups=dialout
+
+WorkingDirectory=/opt/nexo-cell
+# MYCOBOT_DRIVER / MYCOBOT_ALLOW_REAL / MODBUS_PORT / MYCOBOT_SERIAL_PORT ...
+EnvironmentFile=-/etc/nexo/cell.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+
+ExecStart=/opt/nexo-cell/.venv/bin/python -m plc.server
+Restart=on-failure
+RestartSec=2s
+TimeoutStopSec=10s
+
+# Si se usa el puerto Modbus estándar (502, < 1024), descomentar:
+#AmbientCapabilities=CAP_NET_BIND_SERVICE
+#CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+
+# Endurecimiento: el proceso solo necesita red, serial y lectura de su código.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt/nexo-cell
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target
