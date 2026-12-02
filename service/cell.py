@@ -102,7 +102,10 @@ class RobotCell:
         self.speed = 0
 
         self._last_seq = 0
-        self._last_heartbeat: int | None = None
+        # El registro TX arranca a 0; un 0 leído no es un latido del PLC, por
+        # eso el valor inicial ya es 0 y solo un cambio posterior (0 -> n) pone
+        # el enlace como vivo. Sin PLC conectado la celda queda DISCONNECTED.
+        self._last_heartbeat = 0
         self._heartbeat_at = 0.0
         self._plc_alive = False
         self._motion_deadline = 0.0
@@ -200,7 +203,7 @@ class RobotCell:
             self._heartbeat_at = now
             if not self._plc_alive:
                 self._plc_alive = True
-                if self.status == STATUS_DISCONNECTED:
+                if self.status in (STATUS_INITIALIZING, STATUS_DISCONNECTED):
                     self.status = STATUS_READY
                 if self.error == ERROR_HEARTBEAT_LOST:
                     self.error = ERROR_NONE
@@ -212,6 +215,16 @@ class RobotCell:
                 self.driver.stop()
             except RobotError:
                 pass
+            self.status = STATUS_DISCONNECTED
+            self.error = ERROR_HEARTBEAT_LOST
+            return
+
+        # Nunca hubo latido (el registro TX sigue en su valor inicial): con el
+        # enlace caído desde el arranque la celda queda DISCONNECTED y no en
+        # INITIALIZING.
+        if (not self._plc_alive and self._heartbeat_at
+                and self.status == STATUS_INITIALIZING
+                and now - self._heartbeat_at > self.settings.heartbeat_timeout):
             self.status = STATUS_DISCONNECTED
             self.error = ERROR_HEARTBEAT_LOST
 
@@ -318,7 +331,10 @@ class RobotCell:
 
         if len(angles) == 6:
             self.joints = [float(a) for a in angles]
-        if self.status == STATUS_INITIALIZING and self.driver.connected:
+        # Solo sale de INITIALIZING cuando el driver está conectado y el PLC
+        # está latiendo: sin latido la celda queda DISCONNECTED.
+        if (self.status == STATUS_INITIALIZING and self.driver.connected
+                and self._plc_alive):
             self.status = STATUS_READY
 
     def _latch(self, code: int, message: str = "") -> None:

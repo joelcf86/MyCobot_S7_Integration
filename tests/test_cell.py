@@ -27,6 +27,7 @@ from config.modbus_map import (
     STATUS_DISCONNECTED,
     STATUS_DONE,
     STATUS_ERROR,
+    STATUS_INITIALIZING,
     STATUS_READY,
     STATUS_STOPPED,
     register_to_int16,
@@ -60,6 +61,25 @@ def test_initializes_to_ready(cell):
     assert cell.status == STATUS_READY
     assert cell.error == ERROR_NONE
     assert rx(cell, RX_ROBOT_STATUS) == STATUS_READY
+
+
+def test_no_heartbeat_at_startup_is_disconnected(cell):
+    """Sin latido del PLC la celda queda DISCONNECTED, no INITIALIZING."""
+    cell._heartbeat_at = time.monotonic()          # arranque reciente (start())
+    write_tx(cell, heartbeat=0)                    # TX en su valor inicial
+    cell.step(dt=0.01)
+    assert cell.status == STATUS_INITIALIZING      # aún dentro del timeout
+
+    cell._heartbeat_at -= cell.settings.heartbeat_timeout + 0.1
+    cell.step(dt=0.01)
+    assert cell.status == STATUS_DISCONNECTED
+    assert cell.error == ERROR_HEARTBEAT_LOST
+    assert rx(cell, RX_ROBOT_STATUS) == STATUS_DISCONNECTED
+
+    write_tx(cell, heartbeat=1)                    # llega el primer latido
+    cell.step(dt=0.01)
+    assert cell.status == STATUS_READY
+    assert cell.error == ERROR_NONE
 
 
 def test_motion_requires_enable(cell):

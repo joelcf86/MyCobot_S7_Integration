@@ -27,5 +27,6 @@ def cell():
     robot_cell._last_step = 0.0
     robot_cell._heartbeat_emitted_at = robot_cell._last_step
     robot_cell._heartbeat_at = robot_cell._last_step
-    robot_cell._last_heartbeat = None
+    # Igual que en producción: el bloque TX arranca en 0 y un 0 no es latido.
+    robot_cell._last_heartbeat = 0
     return robot_cell

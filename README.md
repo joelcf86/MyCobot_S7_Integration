@@ -29,7 +29,8 @@ Servidor Modbus TCP y gemelo 3D para una celda industrial formada por:
 | Máquina de estados, heartbeat, enclavamientos | Implementado y probado (simulador) |
 | Servidor Modbus TCP (`plc.server`) | Implementado; probado por proceso y por socket |
 | API REST + WebSocket + frontend 3D | Implementado; `dist/` compilado |
-| Tests | **26 passed** (mapa, celda, integración Modbus real, API/WS) |
+| Tests | **28 passed** (mapa, celda, integración Modbus real, API/WS) |
+| Secuencias de proceso (`--sequence picking/inspection`) | Implementado y probado (simulador) |
 | Despliegue en NanoPi NEO3 | Script y unidades listos; validado en la placa |
 | **PLC real y robot real** | **Pendiente**: no hay acceso físico desde el equipo de desarrollo |
 | Integración TIA (IP, DB, puerto) | Documentada; requiere confirmar IP/puerto del NEO3 y compilar los DB |
@@ -64,12 +65,28 @@ Simular al PLC desde una tercera terminal:
 python -m plc.plc_simulator --command joint \
     --targets 10 -20 15 0 30 0 --speed 40
 
+# secuencia de proceso completa (agarre y transporte de pieza):
+# 9 pasos que se encadenan solos esperando el DONE de cada movimiento
+python -m plc.plc_simulator --sequence picking
+
+# la misma secuencia en ciclo continuo (producción); Ctrl+C la detiene
+python -m plc.plc_simulator --sequence picking --loop
+
+# ciclo de inspección de las caras de la pieza
+python -m plc.plc_simulator --sequence inspection
+
 # solo heartbeat y vigilancia
 python -m plc.plc_simulator --watch
 
 # prueba de parada por pérdida de heartbeat
 python -m plc.plc_simulator --watch --no-heartbeat --hold 6
 ```
+
+Cada paso de la secuencia imprime `paso N/M`, espera el ACK del servidor y el
+`DONE` del movimiento antes de lanzar el siguiente comando, con una pausa
+(`dwell`) entre pasos para simular la herramienta. Las secuencias están
+definidas en `SEQUENCES` (`plc/plc_simulator.py`) y se pueden añadir las que
+haga falta para tu proceso.
 
 ## 3. Modo real
 
