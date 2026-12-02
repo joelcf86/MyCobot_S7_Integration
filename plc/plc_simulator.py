@@ -75,7 +75,7 @@ def print_state(rx: dict) -> None:
     joints = " ".join(f"{value:7.2f}" for value in rx["joints"])
     print(
         f"[{time.strftime('%H:%M:%S')}] {status:<12} error={error:<14} "
-        f"cmd={command:<12} ack={rx['ack']:<4} hb={rx['heartbeat']:<5} "
+        f"cmd={command:<12} ack={rx['ack']:<4} robot_hb={rx['heartbeat']:<5} "
         f"J=[{joints}]"
     )
 
@@ -128,10 +128,12 @@ def main(argv: list[str] | None = None) -> int:
 
     heartbeat = 0
     sequence = 0
+    active_command = m.CMD_NONE
+    awaiting_ack = False
+    requested = command
     last_heartbeat_at = time.monotonic()
     deadline = time.monotonic() + args.hold
     last_signature = None
-    pending = command
 
     try:
         while time.monotonic() < deadline:
@@ -140,10 +142,17 @@ def main(argv: list[str] | None = None) -> int:
                 heartbeat = (heartbeat + 1) % 32768
                 last_heartbeat_at = now
 
-            current = pending
-            if current != m.CMD_NONE:
+            # Como hace el PLC real: el comando se mantiene en el registro
+            # hasta que el servidor confirma con AckSequence.
+            if requested != m.CMD_NONE and not awaiting_ack:
                 sequence = (sequence + 1) % 32768
-                pending = m.CMD_NONE  # un disparo; el heartbeat sigue
+                if sequence == 0:
+                    sequence = 1
+                active_command = requested
+                requested = m.CMD_NONE
+                awaiting_ack = True
+
+            current = active_command if awaiting_ack else m.CMD_NONE
 
             block = build_tx(
                 heartbeat=heartbeat,
@@ -166,6 +175,13 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
 
             rx = decode_rx(response.registers)
+
+            if awaiting_ack and rx["ack"] == sequence:
+                awaiting_ack = False
+                print(f"  ACK: comando {m.CMD_NAMES.get(active_command)} "
+                      f"secuencia {sequence} aceptado")
+                active_command = m.CMD_NONE
+
             signature = (
                 rx["status"], rx["error"], rx["ack"], rx["last_command"],
                 tuple(round(value, 2) for value in rx["joints"]),

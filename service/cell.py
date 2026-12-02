@@ -164,17 +164,22 @@ class RobotCell:
         if flags & FLAG_RESET_MASK:
             self._clear_error()
 
-        if command == CMD_RESET:
-            if sequence != self._last_seq:
+        # Sin heartbeat vivo no se ejecutan ni se confirman comandos: el PLC
+        # ve DISCONNECTED y debe esperar a que el enlace vuelva. El comando
+        # pendiente se ejecuta en el primer paso con heartbeat (los registros TX
+        # son vivos: el PLC los refresca en cada ciclo).
+        if self._plc_alive:
+            if command == CMD_RESET:
+                if sequence != self._last_seq:
+                    self._last_seq = sequence
+                    self.ack_sequence = sequence
+                    self.last_command = CMD_RESET
+                    self._clear_error()
+            elif command != CMD_NONE and sequence != self._last_seq:
                 self._last_seq = sequence
                 self.ack_sequence = sequence
-                self.last_command = CMD_RESET
-                self._clear_error()
-        elif command != CMD_NONE and sequence != self._last_seq:
-            self._last_seq = sequence
-            self.ack_sequence = sequence
-            self.last_command = command
-            self._dispatch(command, speed, raw_targets, flags)
+                self.last_command = command
+                self._dispatch(command, speed, raw_targets, flags)
 
         self._refresh_motion(now)
         self._refresh_joints()

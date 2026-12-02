@@ -121,6 +121,34 @@ def test_non_finite_target_is_rejected(cell):
     assert cell.error == ERROR_INVALID_TARGET
 
 
+def test_command_ignored_while_heartbeat_lost(cell):
+    """Un comando enviado sin heartbeat vivo no se ejecuta ni se confirma."""
+    write_tx(cell, heartbeat=1)
+    cell.step(dt=0.01)                      # el PLC está vivo
+    assert cell.status == STATUS_READY
+
+    cell._heartbeat_at -= 10                # el PLC deja de refrescar
+    cell.step(dt=0.01)
+    assert cell.status == STATUS_DISCONNECTED
+
+    # El PLC (o su caché de registros) sigue ofreciendo el comando con el
+    # mismo heartbeat: no debe ejecutarse ni confirmarse.
+    joint_move(cell, [25.0, 0, 0, 0, 0, 0], seq=9, heartbeat=1)
+    assert cell.status == STATUS_DISCONNECTED
+    assert cell.ack_sequence == 0
+    assert cell.joints == pytest.approx([0.0] * 6)
+
+    # Vuelve el heartbeat -> se ejecuta el comando pendiente y se confirma.
+    write_tx(cell, heartbeat=2, command=CMD_JOINT_MOVE, sequence=9,
+             speed=60, targets=[25.0, 0, 0, 0, 0, 0])
+    cell.step(dt=0.01)
+    assert cell.status == STATUS_BUSY
+    assert cell.ack_sequence == 9
+    assert rx(cell, RX_ACK_SEQUENCE) == 9
+    run_until_done(cell)
+    assert cell.joints[0] == pytest.approx(25.0, abs=0.05)
+
+
 def test_heartbeat_loss_stops_and_recovers(cell):
     joint_move(cell, [30.0, 0, 0, 0, 0, 0], seq=1, speed=10)
     assert cell.status == STATUS_BUSY
